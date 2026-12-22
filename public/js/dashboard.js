@@ -194,6 +194,12 @@ function renderProfile() {
   const shopId = u.shop_id || `GHOST-${(u.id || '').substring(0, 4).toUpperCase()}`;
   document.getElementById('sidebar-shop-id').textContent = shopId;
 
+  // Pre-fill Susano UUID / Lapsus ID associations in settings
+  const suInput = document.getElementById('settings-susano-uuid-input');
+  const liInput = document.getElementById('settings-lapsus-id-input');
+  if (suInput) suInput.value = u.susano_uuid || '';
+  if (liInput) liInput.value = u.lapsus_id || '';
+
   // Pre-fill settings Key input based on upgrade states
   const settingsKeyInput = document.getElementById('settings-key-input');
   const redeemKeyBtn = document.getElementById('redeem-key-btn');
@@ -644,6 +650,10 @@ function switchDashboardTab(tabName) {
     // Clear alerts
     document.getElementById('settings-key-success').style.display = 'none';
     document.getElementById('settings-key-error').style.display = 'none';
+    const assocOk = document.getElementById('settings-assoc-success');
+    const assocErr = document.getElementById('settings-assoc-error');
+    if (assocOk) assocOk.style.display = 'none';
+    if (assocErr) assocErr.style.display = 'none';
   } else {
     settingsTab.classList.remove('active');
     overviewTab.classList.add('active');
@@ -708,6 +718,50 @@ async function submitRedeemKey() {
       btn.disabled = false;
       btn.textContent = originalText;
     }
+  }
+}
+
+// ─── SETTINGS / ASSOCIATIONS LUA ───────────────────────────────────────────
+async function submitAssociations() {
+  const susano_uuid = document.getElementById('settings-susano-uuid-input').value.trim();
+  const lapsus_id = document.getElementById('settings-lapsus-id-input').value.trim();
+  const successEl = document.getElementById('settings-assoc-success');
+  const errorEl = document.getElementById('settings-assoc-error');
+  const btn = document.getElementById('save-assoc-btn');
+
+  successEl.style.display = 'none';
+  errorEl.style.display = 'none';
+
+  btn.disabled = true;
+  btn.textContent = 'Enregistrement...';
+
+  try {
+    const res = await fetch(`${API}/api/me/update`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ susano_uuid, lapsus_id })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      errorEl.textContent = data.error || 'Erreur lors de la mise à jour.';
+      errorEl.style.display = 'block';
+      return;
+    }
+
+    successEl.textContent = 'Associations enregistrées. Votre Lua reconnaîtra automatiquement votre clé au prochain lancement.';
+    successEl.style.display = 'block';
+
+    await init();
+  } catch (err) {
+    errorEl.textContent = 'Erreur réseau ou serveur indisponible.';
+    errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Enregistrer les associations';
   }
 }
 

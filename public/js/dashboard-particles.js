@@ -1,5 +1,6 @@
 // ─── PARTICLE CONSTELLATION NETWORK BACKGROUND ───────────────────────────────
 (function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // 1. Create canvas element and inject it in the DOM
   const canvas = document.createElement('canvas');
   canvas.id = 'particles-canvas';

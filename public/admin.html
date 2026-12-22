@@ -126,6 +126,7 @@
                 <th>Discord ID</th>
                 <th>Key</th>
                 <th>IP Railway</th>
+                <th>Associations (UUID / Lapsus)</th>
                 <th>Rôle</th>
                 <th>Inscrit le</th>
                 <th>Actions</th>
@@ -291,6 +292,7 @@
                 <th>Code / Key</th>
                 <th>IP Verrouillée</th>
                 <th>Joueur FiveM / Nom</th>
+                <th>Associations (UUID / Lapsus)</th>
                 <th>Expiration</th>
                 <th>Actions</th>
               </tr>
@@ -466,6 +468,24 @@
       <div class="form-group" style="margin-bottom: 12px;">
         <label class="form-label" for="edit-discord-key">Clé Discord (Key)</label>
         <input id="edit-discord-key" type="text" class="form-input" placeholder="Clé d'inscription" required />
+      </div>
+
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label" for="edit-susano-uuid">
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            🔗 UUID Susano <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">(auto-auth du Lua Susano)</span>
+          </span>
+        </label>
+        <input id="edit-susano-uuid" type="text" class="form-input" placeholder="UUID Susano (vide = aucune association)" />
+      </div>
+
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label" for="edit-lapsus-id">
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            🔗 ID Lapsus / Pseudo <span style="font-size:0.7rem; color:var(--text-muted); font-weight:normal;">(auto-auth du Lua Lapsus)</span>
+          </span>
+        </label>
+        <input id="edit-lapsus-id" type="text" class="form-input" placeholder="Pseudo Lapsus (vide = aucune association)" />
       </div>
 
       <div class="form-group" style="margin-bottom: 20px;">

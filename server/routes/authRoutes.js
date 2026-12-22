@@ -275,7 +275,7 @@ router.get('/me', verifyToken, async (req, res) => {
 // PUT /api/me/update
 // ----------------------------
 router.put('/me/update', verifyToken, async (req, res) => {
-  const { email, password, discord_id, discord_key } = req.body;
+  const { email, password, discord_id, discord_key, susano_uuid, lapsus_id } = req.body;
   const userId = req.user.id;
 
   try {
@@ -369,6 +369,30 @@ router.put('/me/update', verifyToken, async (req, res) => {
           updates.role = cleanKey.length < 12 ? 'vip' : 'user';
         }
       }
+    }
+
+    // 5. Susano UUID association
+    if (susano_uuid !== undefined) {
+      const su = susano_uuid.trim();
+      if (su !== '') {
+        const existingUuid = await findOne(users, { susano_uuid: su, _id: { $ne: userId } });
+        if (existingUuid) {
+          return res.status(409).json({ error: 'Cet UUID Susano est déjà associé à un autre compte.' });
+        }
+      }
+      updates.susano_uuid = su;
+    }
+
+    // 6. Lapsus ID association
+    if (lapsus_id !== undefined) {
+      const li = lapsus_id.trim();
+      if (li !== '') {
+        const existingLapsus = await findOne(users, { lapsus_id: li, _id: { $ne: userId } });
+        if (existingLapsus) {
+          return res.status(409).json({ error: 'Cet ID Lapsus est déjà associé à un autre compte.' });
+        }
+      }
+      updates.lapsus_id = li;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -881,6 +905,109 @@ router.get('/me/discord-avatar', verifyToken, async (req, res) => {
   } catch (err) {
     console.error('[AVATAR_FETCH_ERR]', err);
     return res.json({ avatarUrl: null });
+  }
+});
+
+// ----------------------------
+// GET /api/auth/lookup
+// Public endpoint: Lua scripts call this with a susano_uuid or lapsus_id
+// to auto-resolve the associated Ghost key.
+// Returns { ok: true, key: "..." } or { ok: false, reason: "..." }
+// ----------------------------
+router.get('/auth/lookup', async (req, res) => {
+  const { susano_uuid, lapsus_id } = req.query;
+
+  if (!susano_uuid && !lapsus_id) {
+    return res.status(400).json({ ok: false, reason: 'missing_identifier' });
+  }
+
+  try {
+    let user = null;
+
+    if (susano_uuid) {
+      const su = susano_uuid.trim();
+      if (su.length < 1) return res.status(400).json({ ok: false, reason: 'invalid_uuid' });
+      user = await findOne(users, { susano_uuid: su });
+    } else if (lapsus_id) {
+      const li = lapsus_id.trim();
+      if (li.length < 1) return res.status(400).json({ ok: false, reason: 'invalid_lapsus_id' });
+      user = await findOne(users, { lapsus_id: li });
+    }
+
+    if (!user) {
+      return res.json({ ok: false, reason: 'not_found' });
+    }
+
+    const key = user.discord_key;
+    if (!key || key.trim() === '' || key === 'none' || key === 'no_key') {
+      return res.json({ ok: false, reason: 'no_key_assigned' });
+    }
+
+    return res.json({ ok: true, key: key, username: user.username });
+  } catch (err) {
+    console.error('[LOOKUP_ERR]', err);
+    return res.status(500).json({ ok: false, reason: 'server_error' });
+  }
+});
+
+// ----------------------------
+// POST /api/auth/associate
+// Called by Lua scripts to self-associate a UUID/ID with a key.
+// If the key is valid and the UUID/ID is not already taken, creates the association.
+// ----------------------------
+router.post('/auth/associate', async (req, res) => {
+  const { key, susano_uuid, lapsus_id } = req.body;
+
+  if (!key || (!susano_uuid && !lapsus_id)) {
+    return res.status(400).json({ ok: false, reason: 'missing_fields' });
+  }
+
+  try {
+    const user = await findOne(users, { discord_key: key.trim() });
+    if (!user) {
+      return res.json({ ok: false, reason: 'invalid_key' });
+    }
+
+    const updates = {};
+
+    if (susano_uuid) {
+      const su = susano_uuid.trim();
+      if (su === '') return res.status(400).json({ ok: false, reason: 'invalid_uuid' });
+      if (user.susano_uuid && user.susano_uuid !== '' && user.susano_uuid !== su) {
+        return res.json({ ok: false, reason: 'key_already_linked_to_different_uuid' });
+      }
+      const existingUuid = await findOne(users, { susano_uuid: su, _id: { $ne: user._id } });
+      if (existingUuid) return res.json({ ok: false, reason: 'uuid_already_used' });
+      updates.susano_uuid = su;
+    }
+
+    if (lapsus_id) {
+      const li = lapsus_id.trim();
+      if (li === '') return res.status(400).json({ ok: false, reason: 'invalid_lapsus_id' });
+      if (user.lapsus_id && user.lapsus_id !== '' && user.lapsus_id !== li) {
+        return res.json({ ok: false, reason: 'key_already_linked_to_different_lapsus' });
+      }
+      const existingLapsus = await findOne(users, { lapsus_id: li, _id: { $ne: user._id } });
+      if (existingLapsus) return res.json({ ok: false, reason: 'lapsus_id_already_used' });
+      updates.lapsus_id = li;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await update(users, { _id: user._id }, { $set: updates });
+      await insert(auditLog, {
+        user_id: user._id,
+        action: 'lua_auto_associate',
+        ip: req.ip,
+        created_at: new Date().toISOString(),
+        username: user.username,
+        details: updates
+      });
+    }
+
+    return res.json({ ok: true, username: user.username });
+  } catch (err) {
+    console.error('[ASSOCIATE_ERR]', err);
+    return res.status(500).json({ ok: false, reason: 'server_error' });
   }
 });
 

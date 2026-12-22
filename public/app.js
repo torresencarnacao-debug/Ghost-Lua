@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // 4. Background Particles (Canvas 2D)
 // ==========================================================================
 function initParticlesCanvas() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const canvas = document.getElementById('particles-canvas');
     if (!canvas) return;
     

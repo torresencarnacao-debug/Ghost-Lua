@@ -179,7 +179,7 @@ async function loadUsers() {
 function renderUsers(users) {
   const tbody = document.getElementById('users-tbody');
   if (users.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted); padding: 40px;">Aucun utilisateur trouvé.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color: var(--text-muted); padding: 40px;">Aucun utilisateur trouvé.</td></tr>`;
     return;
   }
 
@@ -207,7 +207,7 @@ function renderUsers(users) {
       ? `<span style="font-size:0.75rem; color:var(--text-muted);">Votre compte</span>`
       : `
         <div class="table-actions">
-          <button class="btn btn-ghost btn-sm" onclick="openEditUserModal('${u.id}', '${escHtml(u.username)}', '${escHtml(u.discord_id)}', '${escHtml(u.discord_key)}', '${u.role}')" title="Modifier l'utilisateur">
+          <button class="btn btn-ghost btn-sm" onclick="openEditUserModal('${u.id}', '${escHtml(u.username)}', '${escHtml(u.discord_id)}', '${escHtml(u.discord_key)}', '${u.role}', '${escHtml(u.susano_uuid || '')}', '${escHtml(u.lapsus_id || '')}')" title="Modifier l'utilisateur">
             ✏️ Modifier
           </button>
           <button class="btn btn-danger btn-sm" onclick="openDeleteModal('${u.id}', '${escHtml(u.username)}')" title="Supprimer">
@@ -219,6 +219,18 @@ function renderUsers(users) {
     const defaultIdx = (u.discord_id && /^\d+$/.test(u.discord_id)) ? Number((BigInt(u.discord_id) >> 22n) % 6n) : 0;
     const defaultUrl = `https://cdn.discordapp.com/embed/avatars/${defaultIdx}.png`;
     const avatarUrl = u.discord_id && /^\d+$/.test(u.discord_id) ? `${API}/api/auth/discord-avatar/${u.discord_id}` : defaultUrl;
+
+    // Associations UUID Susano / ID Lapsus
+    const assocParts = [];
+    if (u.susano_uuid && u.susano_uuid.trim() !== '') {
+      assocParts.push(`<span class="badge" style="background:rgba(99,91,255,0.12); color:#8b86ff; border:1px solid rgba(99,91,255,0.3); font-size:0.68rem; padding:2px 6px; border-radius:4px; font-family:monospace;" title="UUID Susano"><i class="fa-solid fa-ghost" style="margin-right:4px;"></i>${escHtml(u.susano_uuid)}</span>`);
+    }
+    if (u.lapsus_id && u.lapsus_id.trim() !== '') {
+      assocParts.push(`<span class="badge" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); font-size:0.68rem; padding:2px 6px; border-radius:4px; font-family:monospace;" title="Lapsus ID / pseudo"><i class="fa-solid fa-user-ninja" style="margin-right:4px;"></i>${escHtml(u.lapsus_id)}</span>`);
+    }
+    const assocCell = assocParts.length > 0
+      ? `<div style="display:flex; flex-direction:column; gap:4px; min-width:140px;">${assocParts.join('')}</div>`
+      : `<span style="color:var(--text-muted); font-size:0.75rem; font-style:italic;">Aucune</span>`;
 
     return `
       <tr>
@@ -236,6 +248,7 @@ function renderUsers(users) {
           <span style="font-family:monospace; font-size:0.8rem; color:var(--text-primary); letter-spacing:0.05em;" title="Clé complète">${escHtml(u.discord_key)}</span>
         </td>
         <td>${ipCell}</td>
+        <td>${assocCell}</td>
         <td>${roleBadge}</td>
         <td style="font-size:0.8rem;">${dateStr}</td>
         <td>${actions}</td>
@@ -473,6 +486,8 @@ function filterUsers() {
       u.discord_id.includes(q) ||
       u.role.includes(q) ||
       (u.discord_key && u.discord_key.toLowerCase().includes(q)) ||
+      (u.susano_uuid && u.susano_uuid.toLowerCase().includes(q)) ||
+      (u.lapsus_id && u.lapsus_id.toLowerCase().includes(q)) ||
       lockedIp.includes(q)
     );
   });
@@ -487,15 +502,29 @@ function filterRailwayKeys() {
     return;
   }
 
+  // Build key -> {susano_uuid, lapsus_id} lookup to match search on associations too
+  const assocByKey = {};
+  for (const u of allUsers) {
+    if (u.discord_key && u.discord_key.trim() !== '') {
+      assocByKey[u.discord_key.trim()] = {
+        susano_uuid: (u.susano_uuid || '').toLowerCase(),
+        lapsus_id: (u.lapsus_id || '').toLowerCase()
+      };
+    }
+  }
+
   const filtered = {};
   Object.keys(railwayCodes).forEach(code => {
     const info = railwayCodes[code];
     const valLabel = info.value === "Fpsbn:Fpsbn:True" ? "Fpsbn Premium" : (info.value || 'Banner:Banner:True');
+    const assoc = assocByKey[code] || { susano_uuid: '', lapsus_id: '' };
     if (
       code.toLowerCase().includes(q) ||
       (info.locked_ip && info.locked_ip.toLowerCase().includes(q)) ||
       (info.player_name && info.player_name.toLowerCase().includes(q)) ||
-      valLabel.toLowerCase().includes(q)
+      valLabel.toLowerCase().includes(q) ||
+      assoc.susano_uuid.includes(q) ||
+      assoc.lapsus_id.includes(q)
     ) {
       filtered[code] = info;
     }
@@ -532,12 +561,16 @@ async function confirmDelete() {
 }
 
 // ─── EDIT USER MODAL ──────────────────────────────────────────────────────────
-function openEditUserModal(id, username, discordId, discordKey, role) {
+function openEditUserModal(id, username, discordId, discordKey, role, susanoUuid, lapsusId) {
   document.getElementById('edit-user-id').value = id;
   document.getElementById('edit-username').value = username;
   document.getElementById('edit-discord-id').value = discordId;
   document.getElementById('edit-discord-key').value = discordKey;
   document.getElementById('edit-role').value = role;
+  const suEl = document.getElementById('edit-susano-uuid');
+  const liEl = document.getElementById('edit-lapsus-id');
+  if (suEl) suEl.value = susanoUuid || '';
+  if (liEl) liEl.value = lapsusId || '';
   document.getElementById('edit-user-modal').classList.add('active');
 }
 
@@ -547,6 +580,8 @@ async function submitEditUser() {
   const discord_id = document.getElementById('edit-discord-id').value.trim();
   const discord_key = document.getElementById('edit-discord-key').value.trim();
   const role = document.getElementById('edit-role').value;
+  const susano_uuid = document.getElementById('edit-susano-uuid').value.trim();
+  const lapsus_id = document.getElementById('edit-lapsus-id').value.trim();
 
   const btn = document.getElementById('edit-user-btn');
   btn.disabled = true;
@@ -555,7 +590,7 @@ async function submitEditUser() {
   try {
     const res = await apiFetch(`/api/admin/users/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ username, discord_id, discord_key, role })
+      body: JSON.stringify({ username, discord_id, discord_key, role, susano_uuid, lapsus_id })
     });
     if (!res) return;
     const data = await res.json();
@@ -710,10 +745,22 @@ function renderRailwayKeys(codes) {
   updateBulkDeleteButton();
 
   if (keys.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted); padding: 40px;">Aucune clé configurée sur Railway.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--text-muted); padding: 40px;">Aucune clé configurée sur Railway.</td></tr>`;
     const expandContainer = document.getElementById('railway-keys-expand-container');
     if (expandContainer) expandContainer.style.display = 'none';
     return;
+  }
+
+  // Build a map discord_key -> {susano_uuid, lapsus_id, username} from allUsers
+  const localAssocByKey = {};
+  for (const u of allUsers) {
+    if (u.discord_key && u.discord_key.trim() !== '') {
+      localAssocByKey[u.discord_key.trim()] = {
+        susano_uuid: u.susano_uuid || '',
+        lapsus_id: u.lapsus_id || '',
+        username: u.username
+      };
+    }
   }
 
   // Determine if we should paginate/collapse
@@ -749,6 +796,24 @@ function renderRailwayKeys(codes) {
       ? `<strong>${escHtml(info.player_name)}</strong>`
       : `<span style="color: var(--text-muted);">—</span>`;
 
+    // Associations locales (UUID Susano / Lapsus ID) pour cette clé
+    const assoc = localAssocByKey[code];
+    let assocStr = `<span style="color: var(--text-muted); font-size:0.75rem; font-style:italic;">Aucune</span>`;
+    if (assoc) {
+      const parts = [];
+      if (assoc.susano_uuid && assoc.susano_uuid.trim() !== '') {
+        parts.push(`<span class="badge" style="background:rgba(99,91,255,0.12); color:#8b86ff; border:1px solid rgba(99,91,255,0.3); font-size:0.68rem; padding:2px 6px; border-radius:4px; font-family:monospace;" title="UUID Susano"><i class="fa-solid fa-ghost" style="margin-right:4px;"></i>${escHtml(assoc.susano_uuid)}</span>`);
+      }
+      if (assoc.lapsus_id && assoc.lapsus_id.trim() !== '') {
+        parts.push(`<span class="badge" style="background:rgba(16,185,129,0.12); color:#10b981; border:1px solid rgba(16,185,129,0.3); font-size:0.68rem; padding:2px 6px; border-radius:4px; font-family:monospace;" title="Lapsus ID / pseudo"><i class="fa-solid fa-user-ninja" style="margin-right:4px;"></i>${escHtml(assoc.lapsus_id)}</span>`);
+      }
+      if (parts.length > 0) {
+        assocStr = `<div style="display:flex; flex-direction:column; gap:4px; min-width:140px;">${parts.join('')}</div>`;
+      } else {
+        assocStr = `<span style="color: var(--text-muted); font-size:0.75rem;">— <span style="font-size:0.7rem;">(compte: ${escHtml(assoc.username)})</span></span>`;
+      }
+    }
+
     let expStr = `<span style="color: var(--text-muted);">Illimité</span>`;
     if (info.expires_at) {
       expStr = formatDate(info.expires_at);
@@ -771,6 +836,7 @@ function renderRailwayKeys(codes) {
         <td><strong style="color: var(--text-primary); font-family: monospace;">${escHtml(code)}</strong></td>
         <td>${lockIpStr}</td>
         <td>${playerStr}</td>
+        <td>${assocStr}</td>
         <td>${expStr}</td>
         <td>
           <div class="table-actions">

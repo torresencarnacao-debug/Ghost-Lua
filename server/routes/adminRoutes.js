@@ -99,7 +99,7 @@ router.patch('/users/:id/role', async (req, res) => {
 // ----------------------------
 router.put('/users/:id', async (req, res) => {
   const { id } = req.params;
-  const { username, discord_id, discord_key, role } = req.body;
+  const { username, discord_id, discord_key, role, susano_uuid, lapsus_id } = req.body;
 
   if (id === req.user.id)
     return res.status(400).json({ error: 'Vous ne pouvez pas modifier vos propres informations via ce panel.' });
@@ -109,6 +109,27 @@ router.put('/users/:id', async (req, res) => {
     if (!user) return res.status(404).json({ error: 'Utilisateur non trouvé.' });
 
     const updates = {};
+
+    // Susano UUID association
+    if (susano_uuid !== undefined) {
+      const su = susano_uuid.trim();
+      if (su !== '') {
+        const existingUuid = await findOne(users, { susano_uuid: su, _id: { $ne: id } });
+        if (existingUuid) return res.status(409).json({ error: 'Cet UUID Susano est déjà associé à un autre compte.' });
+      }
+      updates.susano_uuid = su;
+    }
+
+    // Lapsus ID association
+    if (lapsus_id !== undefined) {
+      const li = lapsus_id.trim();
+      if (li !== '') {
+        const existingLapsus = await findOne(users, { lapsus_id: li, _id: { $ne: id } });
+        if (existingLapsus) return res.status(409).json({ error: 'Cet ID Lapsus est déjà associé à un autre compte.' });
+      }
+      updates.lapsus_id = li;
+    }
+
     if (username !== undefined) {
       const u = username.trim();
       if (u.length < 3 || u.length > 32 || !/^[a-zA-Z0-9_.\-]+$/.test(u)) {

@@ -25,6 +25,8 @@ const promocodes = new Datastore({
 
 // ─── Indexes ─────────────────────────────────────────────────────────────────
 users.ensureIndex({ fieldName: 'username', unique: true });
+users.ensureIndex({ fieldName: 'susano_uuid', sparse: true });
+users.ensureIndex({ fieldName: 'lapsus_id', sparse: true });
 products.ensureIndex({ fieldName: 'id', unique: true });
 promocodes.ensureIndex({ fieldName: 'code', unique: true });
 
