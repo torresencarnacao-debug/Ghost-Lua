@@ -114,6 +114,12 @@ router.put('/users/:id', async (req, res) => {
     if (susano_uuid !== undefined) {
       const su = susano_uuid.trim();
       if (su !== '') {
+        // Exclusion mutuelle : pas de lapsus_id en même temps
+        const existingLapsusOnUser = user.lapsus_id && user.lapsus_id.trim() !== '';
+        const settingLapsusToo = lapsus_id !== undefined && lapsus_id.trim() !== '';
+        if (existingLapsusOnUser && !settingLapsusToo) {
+          return res.status(409).json({ error: 'Ce compte est déjà lié à Lapsus. Videz l\'ID Lapsus avant d\'associer un UUID Susano.' });
+        }
         const existingUuid = await findOne(users, { susano_uuid: su, _id: { $ne: id } });
         if (existingUuid) return res.status(409).json({ error: 'Cet UUID Susano est déjà associé à un autre compte.' });
       }
@@ -124,10 +130,22 @@ router.put('/users/:id', async (req, res) => {
     if (lapsus_id !== undefined) {
       const li = lapsus_id.trim();
       if (li !== '') {
+        // Exclusion mutuelle : pas de susano_uuid en même temps
+        const existingSusanoOnUser = user.susano_uuid && user.susano_uuid.trim() !== '';
+        const settingSusanoToo = susano_uuid !== undefined && susano_uuid.trim() !== '';
+        if (existingSusanoOnUser && !settingSusanoToo) {
+          return res.status(409).json({ error: 'Ce compte est déjà lié à Susano. Videz l\'UUID Susano avant d\'associer un ID Lapsus.' });
+        }
         const existingLapsus = await findOne(users, { lapsus_id: li, _id: { $ne: id } });
         if (existingLapsus) return res.status(409).json({ error: 'Cet ID Lapsus est déjà associé à un autre compte.' });
       }
       updates.lapsus_id = li;
+    }
+
+    // Rejet si l'admin envoie les deux non-vides en même temps
+    if (updates.susano_uuid && updates.susano_uuid !== '' &&
+        updates.lapsus_id  && updates.lapsus_id  !== '') {
+      return res.status(400).json({ error: 'Un compte ne peut pas être lié à Susano ET Lapsus simultanément.' });
     }
 
     if (username !== undefined) {

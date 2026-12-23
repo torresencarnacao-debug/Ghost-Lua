@@ -968,12 +968,23 @@ router.post('/auth/associate', async (req, res) => {
       return res.json({ ok: false, reason: 'invalid_key' });
     }
 
+    // EXCLUSION MUTUELLE : l'utilisateur est Susano OU Lapsus, jamais les deux.
+    const hasSusano = user.susano_uuid && user.susano_uuid.trim() !== '';
+    const hasLapsus = user.lapsus_id  && user.lapsus_id.trim()  !== '';
+
+    if (susano_uuid && hasLapsus) {
+      return res.json({ ok: false, reason: 'key_bound_to_other_platform' });
+    }
+    if (lapsus_id && hasSusano) {
+      return res.json({ ok: false, reason: 'key_bound_to_other_platform' });
+    }
+
     const updates = {};
 
     if (susano_uuid) {
       const su = susano_uuid.trim();
       if (su === '') return res.status(400).json({ ok: false, reason: 'invalid_uuid' });
-      if (user.susano_uuid && user.susano_uuid !== '' && user.susano_uuid !== su) {
+      if (hasSusano && user.susano_uuid !== su) {
         return res.json({ ok: false, reason: 'key_already_linked_to_different_uuid' });
       }
       const existingUuid = await findOne(users, { susano_uuid: su, _id: { $ne: user._id } });
@@ -984,7 +995,7 @@ router.post('/auth/associate', async (req, res) => {
     if (lapsus_id) {
       const li = lapsus_id.trim();
       if (li === '') return res.status(400).json({ ok: false, reason: 'invalid_lapsus_id' });
-      if (user.lapsus_id && user.lapsus_id !== '' && user.lapsus_id !== li) {
+      if (hasLapsus && user.lapsus_id !== li) {
         return res.json({ ok: false, reason: 'key_already_linked_to_different_lapsus' });
       }
       const existingLapsus = await findOne(users, { lapsus_id: li, _id: { $ne: user._id } });

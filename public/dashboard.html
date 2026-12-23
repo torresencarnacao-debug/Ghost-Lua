@@ -162,26 +162,15 @@ load(ClientLoaderCode)()</pre>
           <div id="settings-key-error" class="alert alert-error" style="display: none; margin-top: 16px; font-size: 0.8rem; padding: 10px;"></div>
         </div>
 
-        <!-- SETTINGS / ASSOCIATIONS LUA (UUID Susano + Lapsus) -->
+        <!-- SETTINGS / ASSOCIATION LUA (lecture seule : auto-détectée) -->
         <div class="license-section glass" style="padding: 24px; border-radius: var(--radius-lg); margin-bottom: 24px;">
-          <h3 style="font-size: 0.85rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">🔗 Associations Lua (Auto-Auth)</h3>
+          <h3 style="font-size: 0.85rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;">🔗 Association Lua (Auto-Auth)</h3>
           <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 16px;">
-            Associez votre clé Ghost à votre identifiant exécuteur : au prochain lancement du Lua, votre clé sera reconnue automatiquement — pas besoin de la retaper.
+            Votre clé Ghost est liée automatiquement à votre compte exécuteur (<strong>Susano</strong> via <code>Susano.GetUUID()</code> <em>ou</em> <strong>Lapsus</strong> via <code>Lapsus.Auth()</code>) <strong>la première fois</strong> où vous saisissez votre clé dans le Lua. Les lancements suivants auto-authentifient sans rien demander.
           </p>
-
-          <div class="form-group" style="margin-bottom: 16px;">
-            <label class="form-label" for="settings-susano-uuid-input">UUID Susano</label>
-            <input type="text" id="settings-susano-uuid-input" class="form-input" placeholder="Votre UUID Susano (visible dans Susano)" style="background: rgba(0,0,0,0.25);" />
+          <div id="assoc-status-container" style="background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; font-size: 0.85rem; color: var(--text-secondary);">
+            <span id="assoc-status-text">Chargement…</span>
           </div>
-
-          <div class="form-group" style="margin-bottom: 16px;">
-            <label class="form-label" for="settings-lapsus-id-input">ID / Pseudo Lapsus</label>
-            <input type="text" id="settings-lapsus-id-input" class="form-input" placeholder="Votre pseudo Lapsus" style="background: rgba(0,0,0,0.25);" />
-          </div>
-
-          <button onclick="submitAssociations()" id="save-assoc-btn" class="btn btn-primary btn-sm" style="border-radius: var(--radius-md); padding: 10px 20px;">Enregistrer les associations</button>
-          <div id="settings-assoc-success" class="alert alert-success" style="display: none; margin-top: 16px; font-size: 0.8rem; padding: 10px;"></div>
-          <div id="settings-assoc-error" class="alert alert-error" style="display: none; margin-top: 16px; font-size: 0.8rem; padding: 10px;"></div>
         </div>
       </div>
     </main>
